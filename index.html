@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>エオルゼア工房 素材計算リスト（非公式）</title>
+<meta name="description" content="FF14のFC工房（潜水艦・飛空艇・ハウス外装・エーテリアルホイール）と任意のクラフトアイテムに必要な素材を計算し、製作進捗と所持数を管理する非公式ツールです。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f3f8f'/%3E%3Cpath d='M9 22l8-8m-2-4l7 7m-9 7l12-12' stroke='%23ffb347' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#eef1f7; --panel:#ffffff; --panel2:#f6f8fc; --line:#d9dfeb; --text:#1d2433; --muted:#667089;
+  --head:#2f3f8f; --head2:#5565b8; --accent:#e8710a; --accent2:#fff1e3; --ok:#1f8a4c; --okbg:#e6f6ec;
+  --ng:#c62828; --ngbg:#fdeaea; --chip:#3b4255; --chipOn:#5d74d6; --link:#2b55c7; --gold:#b8860b;
+  --shadow:0 1px 2px rgba(20,30,60,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#141821; --panel:#1d2230; --panel2:#232a3a; --line:#323a4e; --text:#e6e9f2; --muted:#98a0b5;
+    --head:#33438f; --head2:#45559e; --accent:#ff9a3c; --accent2:#3a2a1a; --ok:#58c483; --okbg:#173325;
+    --ng:#ff6b6b; --ngbg:#3a1d1f; --chip:#3a4157; --chipOn:#6c82e6; --link:#8fb0ff; --gold:#e0b84a;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;font-size:14px;line-height:1.5}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 10px 24px}
+header.top{background:var(--head);color:#fff;position:sticky;top:0;z-index:20;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+header.top .wrap{display:flex;align-items:center;gap:12px;padding:8px 10px;flex-wrap:wrap}
+header.top h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.02em}
+header.top .sub{font-size:11px;opacity:.8}
+.et{margin-left:auto;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:6px;padding:3px 10px;font-variant-numeric:tabular-nums}
+.et b{font-size:16px}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:12px 0 8px}
+nav.tabs button{border:1px solid var(--line);background:var(--panel);border-radius:8px 8px 0 0;padding:7px 14px;font-weight:600;color:var(--muted)}
+nav.tabs button.on{background:var(--head2);color:#fff;border-color:var(--head2)}
+nav.tabs .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.layout{display:grid;grid-template-columns:minmax(330px,440px) 1fr;gap:12px;align-items:start}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+.ph{background:var(--head2);color:#fff;padding:6px 10px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ph.orange{background:var(--accent)}
+.ph.green{background:#2e8b57}
+.ph.gray{background:#5b6478}
+.ph .r{margin-left:auto;font-weight:400;font-size:12px}
+.pb{padding:8px 10px}
+.chips{display:flex;gap:5px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.chip{border:none;border-radius:14px;background:var(--chip);color:#fff;padding:3px 11px;font-size:12px}
+.chip.on{background:var(--chipOn)}
+.group-h{background:var(--panel2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:5px 10px;font-weight:700;color:var(--head2);font-size:13px}
+@media (prefers-color-scheme: dark){.group-h{color:#b9c4ff}}
+.trow{display:grid;grid-template-columns:36px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)}
+.trow:last-child{border-bottom:none}
+.trow.active{background:var(--accent2)}
+.trow .nm{font-weight:600;word-break:break-all}
+.trow .meta{font-size:11px;color:var(--muted)}
+.ic{width:32px;height:32px;border-radius:5px;background:var(--panel2);display:block}
+.ic.sm{width:22px;height:22px;border-radius:4px}
+.steps{display:flex;gap:6px}
+.stp{display:flex;flex-direction:column;align-items:center}
+.stp label{font-size:10px;color:var(--muted);line-height:1.2}
+.stp .box{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.stp button{border:none;background:var(--panel2);width:22px;padding:0;font-size:14px}
+.stp input{width:38px;border:none;text-align:center;background:transparent;padding:3px 0;-moz-appearance:textfield}
+.stp input::-webkit-outer-spin-button,.stp input::-webkit-inner-spin-button,.num::-webkit-outer-spin-button,.num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:2px 6px;font-size:12px;line-height:1.4}
+.iconbtn:hover{background:var(--panel2)}
+details.phases{grid-column:1/-1;font-size:12px;background:var(--panel2);border-radius:6px;padding:4px 8px}
+details.phases summary{cursor:pointer;color:var(--muted)}
+details.phases table{width:100%;border-collapse:collapse;margin-top:4px}
+details.phases td,details.phases th{padding:2px 4px;border-bottom:1px dashed var(--line);text-align:left}
+details.phases td.n{text-align:right;font-variant-numeric:tabular-nums}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.btn{border:none;border-radius:6px;background:var(--head2);color:#fff;padding:5px 11px;font-size:12px;font-weight:600}
+.btn.sub{background:var(--chip)}
+.btn.warn{background:var(--ng)}
+.chk{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;user-select:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:none;background:var(--panel);padding:4px 10px;font-size:12px}
+.seg button.on{background:var(--head2);color:#fff}
+.summary{display:flex;gap:14px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}
+.summary b{font-size:16px;font-variant-numeric:tabular-nums}
+.summary .gil{color:var(--gold)}
+.mcard{display:grid;grid-template-columns:36px 1fr auto;gap:4px 8px;padding:7px 10px;border-bottom:1px solid var(--line);align-items:start}
+.mcard:last-child{border-bottom:none}
+.mcard.done{opacity:.55}
+.mcard .nm{font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mcard .info{font-size:11.5px;color:var(--muted);display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center}
+.badge{display:inline-block;font-size:10.5px;padding:0 6px;border-radius:4px;line-height:17px;font-weight:700;white-space:nowrap}
+.b-job{background:#7b4fc9;color:#fff}
+.b-shop{background:var(--accent);color:#fff}
+.b-buy{background:var(--ng);color:#fff}
+.b-ex{background:#8a5a00;color:#fff;cursor:help}
+.b-gather{background:#2e8b57;color:#fff}
+.b-fish{background:#2f7fc1;color:#fff}
+.b-lv{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.b-hidden{background:#555;color:#fff}
+.b-time{background:#b3261e;color:#fff}
+.b-time.live{background:#1f8a4c}
+.loc{font-size:11.5px;color:var(--muted);grid-column:2/-1}
+.loc div{margin-top:1px}
+.qty{display:flex;gap:6px;align-items:flex-end}
+.qbox{display:flex;flex-direction:column;align-items:flex-end}
+.qbox label{font-size:10px;color:var(--muted);line-height:1.2}
+.qbox .v{min-width:52px;text-align:right;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:var(--panel2)}
+.num{width:64px;text-align:right;font-weight:700;font-size:16px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:var(--panel);-moz-appearance:textfield}
+.short{font-size:11.5px;font-weight:700;text-align:right;grid-column:3;white-space:nowrap}
+.short.ng{color:var(--ng)}
+.short.ok{color:var(--ok)}
+.sw{position:relative;display:inline-block;width:30px;height:16px;vertical-align:middle}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#9aa3b5;border-radius:8px;transition:.15s}
+.sw span:before{content:"";position:absolute;width:12px;height:12px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s}
+.sw input:checked+span{background:var(--ok)}
+.sw input:checked+span:before{transform:translateX(14px)}
+.empty{padding:22px 12px;text-align:center;color:var(--muted)}
+.loading{display:flex;align-items:center;gap:8px;padding:8px 10px;color:var(--muted);font-size:12px}
+.spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--head2);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{background:var(--ngbg);color:var(--ng);padding:8px 10px;display:flex;gap:10px;align-items:center;font-size:13px}
+.search{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.search input{flex:1;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--panel)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222a;color:#fff;padding:8px 16px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;backdrop-filter:blur(4px)}
+.toast.show{opacity:1}
+.note{font-size:11.5px;color:var(--muted);padding:6px 10px}
+.stack{display:flex;flex-direction:column;gap:12px}
+footer{margin-top:20px;text-align:center;font-size:11.5px;color:var(--muted);line-height:1.8}
+.help{font-size:12px;color:var(--muted);padding:8px 10px;line-height:1.7}
+.help b{color:var(--text)}
+@media (max-width:520px){
+  .mcard{grid-template-columns:32px 1fr}
+  .mcard .qty{grid-column:1/-1;justify-content:flex-end}
+  .short{grid-column:1/-1}
+  .trow{grid-template-columns:32px 1fr}
+  .trow .steps{grid-column:1/-1;justify-content:flex-end}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>エオルゼア工房 素材計算リスト</h1>
+      <div class="sub">FC工房・クラフトの必要素材と進捗を管理（非公式）</div>
+    </div>
+    <div class="et" title="エオルゼア時間">ET <b id="etClock">--:--</b></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="tabs" id="tabs"></nav>
+  <div class="layout">
+    <section class="panel" id="leftPanel"></section>
+    <div class="stack">
+      <section class="panel" id="matPanel">
+        <div class="ph orange">必要素材<span class="r" id="matStatus"></span></div>
+        <div class="toolbar">
+          <span class="seg" id="filterSeg"><button data-f="all">すべて</button><button data-f="short">不足のみ</button></span>
+          <span class="seg" id="modeSeg" title="必要数の表示方法"><button data-m="total">必要総数</button><button data-m="remain">残り数</button></span>
+          <label class="chk"><input type="checkbox" id="optIsearch">コピー時に /isearch を付ける</label>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="copyShort">不足リストをコピー</button>
+          <button class="btn sub" id="clearOwned">所持数をリセット</button>
+          <button class="btn sub" id="clearPlan">製作予定をクリア</button>
+        </div>
+        <div id="errBox"></div>
+        <div class="summary" id="summary"></div>
+        <div id="matBody"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    本ツールは非公式のファンメイドツールです。スクウェア・エニックスとは関係ありません。<br>
+    記載されている会社名・製品名・システム名などは、各社の商標または登録商標です。<br>
+    © SQUARE ENIX ／ ゲームデータ提供：<a href="https://v2.xivapi.com/" target="_blank" rel="noopener">XIVAPI</a><br>
+    © 2026 Tiger_Whitemoon　無断転載・改変・再配布を禁じます。
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+(() => {
+/* ============================================================
+ * 定数
+ * ============================================================ */
+const API = "https://v2.xivapi.com/api";
+const LS_KEY = "fcl.v1.state";
+const LS_CACHE = "fcl.v1.seqList";
+const CACHE_DAYS = 7;
+const DB_URL = "https://jp.finalfantasyxiv.com/lodestone/playguide/db/item/?q=";
+const CRYSTAL_CAT = 59;
+const FISH_CAT = 47;
+const GATHER_TYPE = { 0: "採掘", 1: "砕岩", 2: "伐採", 3: "草刈" };
+const MAX_DEPTH = 8;
+
+const TABS = [
+  { key: "sub",   label: "潜水艦" },
+  { key: "air",   label: "飛空艇" },
+  { key: "house", label: "ハウス外装" },
+  { key: "wheel", label: "エーテリアルホイール" },
+  { key: "item",  label: "アイテム検索" },
+  { key: "plan",  label: "製作予定" },
+];
+
+/* ============================================================
+ * 保存データ
+ * ============================================================ */
+const defaultState = () => ({
+  targets: {},   // "s528" / "i5094" -> {p: 製作予定, d: 製作済み}
+  items: {},     // アイテム検索で追加したもの id -> {name, icon}
+  owned: {},     // itemId -> 所持数
+  buyOnly: [],   // 自作しない中間素材ID
+  opt: { filter: "all", mode: "total", isearch: false },
+  tab: "sub",
+  chips: {},     // tab -> [group]
+});
+let S = defaultState();
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const o = JSON.parse(raw);
+      S = Object.assign(defaultState(), o);
+      S.opt = Object.assign(defaultState().opt, o.opt || {});
+    }
+  } catch (e) { /* 保存なしで動作 */ }
+}
+function saveState() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+}
+
+/* ============================================================
+ * ユーティリティ
+ * ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString("ja-JP");
+const iconUrl = (ic) => ic ? `${API}/asset?path=${encodeURIComponent(ic)}&format=png` : "";
+const iconPath = (icon) => icon ? (icon.path_hr1 || icon.path || "") : "";
+const chunk = (arr, n) => { const o = []; for (let i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; };
+const toInt = (v) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, 999999) : 0; };
+const remainOf = (t) => t ? Math.max(0, (t.p || 0) - (t.d || 0)) : 0;
+let toastTimer;
+function toast(msg) {
+  const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 1600);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast("コピーしました"); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("コピーしました"); } catch (e2) { toast("コピーできませんでした"); }
+    ta.remove();
+  }
+}
+const copyName = (name) => copyText(S.opt.isearch ? `/isearch "${name}"` : name);
+
+/* ============================================================
+ * API
+ * ============================================================ */
+let inflight = 0;
+const queue = [];
+function limit(fn) {
+  return new Promise((res, rej) => {
+    const run = async () => { inflight++; try { res(await fn()); } catch (e) { rej(e); } finally { inflight--; queue.length && queue.shift()(); } };
+    inflight < 6 ? run() : queue.push(run);
+  });
+}
+async function api(path, params = {}) {
+  const qs = Object.entries(Object.assign({ language: "ja" }, params))
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  const url = `${API}/${path}?${qs}`;
+  return limit(async () => {
+    let lastErr;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await fetch(url);
+        if (r.status === 404) { const e = new Error("not found"); e.status = 404; throw e; }
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return await r.json();
+      } catch (e) {
+        lastErr = e;
+        if (e.status === 404) throw e;
+        await new Promise((s) => setTimeout(s, 500 * (i + 1)));
+      }
+    }
+    throw lastErr;
+  });
+}
+async function search(sheet, query, fields, maxPages = 10) {
+  const out = [];
+  let params = { sheets: sheet, query, fields, limit: 500 };
+  for (let p = 0; p < maxPages; p++) {
+    const d = await api("search", params);
+    out.push(...(d.results || []));
+    if (!d.next) break;
+    params = { cursor: d.next, fields, limit: 500 };
+  }
+  return out;
+}
+const orQuery = (field, ids) => `+(${ids.map((id) => `${field}=${id}`).join(" ")})`;
+
+/* ============================================================
+ * データキャッシュ（メモリ）
+ * ============================================================ */
+const D = {
+  seqList: [],          // 工房の製作物一覧
+  seqById: new Map(),
+  seqDetail: new Map(), // id -> {parts, totals}
+  recipe: new Map(),    // itemId -> recipe | null
+  meta: new Map(),      // itemId -> {name, icon, price, cat}
+  shop: new Map(),      // itemId -> bool
+  gather: new Map(),    // itemId -> {lv, stars, hidden, locs:[]} | null
+  fish: new Map(),      // itemId -> [{zone, place, lv}] | null
+  exchange: new Map(),  // itemId -> [ショップ名] | null
+};
+
+/* ---------- 工房の一覧 ---------- */
+function tabOfCategory(c) {
+  if (c === 7) return "sub";
+  if (c === 5) return "air";
+  if (c === 2 || c === 3 || c === 4) return "house";
+  if (c === 1 || c === 6) return "wheel";
+  return null;
+}
+function groupOf(s) {
+  if (s.tab === "sub" || s.tab === "air") {
+    const i = s.name.indexOf("級");
+    return i >= 0 ? s.name.slice(0, i + 1) : s.type;
+  }
+  if (s.tab === "house") return { 2: "Sサイズ（コテージ）", 3: "Mサイズ（ハウス）", 4: "Lサイズ（レジデンス）" }[s.cat];
+  if (s.tab === "wheel") {
+    if (s.cat === 1) return "ホイールスタンド";
+    const m = s.name.match(/G(\d+)$/);
+    return m ? `ホイール G${m[1]}` : "ホイール";
+  }
+  return "";
+}
+async function loadSeqList() {
+  try {
+    const c = JSON.parse(localStorage.getItem(LS_CACHE) || "null");
+    if (c && Date.now() - c.t < CACHE_DAYS * 864e5 && Array.isArray(c.list) && c.list.length) {
+      setSeqList(c.list); return;
+    }
+  } catch (e) {}
+  const d = await api("sheet/CompanyCraftSequence", {
+    limit: 1000,
+    fields: "ResultItem.Name,ResultItem.Icon,CompanyCraftType.Name,Category,Order,CompanyCraftDraft.Name",
+  });
+  const list = [];
+  for (const r of d.rows || []) {
+    const f = r.fields || {};
+    const ri = f.ResultItem;
+    if (!ri || !ri.value || !ri.fields || !ri.fields.Name) continue;
+    const tab = tabOfCategory(f.Category);
+    if (!tab) continue;
+    list.push({
+      id: r.row_id, itemId: ri.value, name: ri.fields.Name, icon: iconPath(ri.fields.Icon),
+      cat: f.Category, order: f.Order || 0,
+      type: f.CompanyCraftType?.fields?.Name || "",
+      draft: f.CompanyCraftDraft?.fields?.Name || "",
+    });
+  }
+  setSeqList(list);
+  try { localStorage.setItem(LS_CACHE, JSON.stringify({ t: Date.now(), list })); } catch (e) {}
+}
+function setSeqList(list) {
+  D.seqList = list.map((s) => { const o = Object.assign({}, s); o.tab = tabOfCategory(o.cat); o.group = groupOf(o); return o; });
+  D.seqById = new Map(D.seqList.map((s) => [s.id, s]));
+}
+
+/* ---------- 工房の工程詳細 ---------- */
+async function ensureSeqDetails(ids) {
+  const need = ids.filter((id) => !D.seqDetail.has(id));
+  if (!need.length) return;
+  const F = "CompanyCraftPart[].CompanyCraftType.Name,CompanyCraftPart[].CompanyCraftProcess[].SetQuantity,CompanyCraftPart[].CompanyCraftProcess[].SetsRequired,CompanyCraftPart[].CompanyCraftProcess[].SupplyItem[].Item@as(raw)";
+  await Promise.all(chunk(need, 6).map(async (ids6) => {
+    const d = await api("sheet/CompanyCraftSequence", { rows: ids6.join(","), fields: F });
+    for (const r of d.rows || []) {
+      const parts = [];
+      const totals = {};
+      for (const p of r.fields?.CompanyCraftPart || []) {
+        if (!p.value) continue;
+        const phases = [];
+        for (const pr of p.fields?.CompanyCraftProcess || []) {
+          if (!pr.value) continue;
+          const f = pr.fields || {};
+          const items = [];
+          (f.SupplyItem || []).forEach((si, i) => {
+            const id = si?.fields?.["Item@as(raw)"] || 0;
+            if (!id) return;
+            const set = f.SetQuantity?.[i] || 0, sets = f.SetsRequired?.[i] || 0;
+            if (!set || !sets) return;
+            items.push({ id, set, sets });
+            totals[id] = (totals[id] || 0) + set * sets;
+          });
+          phases.push(items);
+        }
+        parts.push({ name: p.fields?.CompanyCraftType?.fields?.Name || "", phases });
+      }
+      D.seqDetail.set(r.row_id, { parts, totals });
+    }
+  }));
+}
+
+/* ---------- アイテム情報 ---------- */
+async function ensureMeta(ids) {
+  const need = ids.filter((id) => !D.meta.has(id));
+  await Promise.all(chunk(need, 100).map(async (part) => {
+    const d = await api("sheet/Item", { rows: part.join(","), fields: "Name,Icon,PriceMid,ItemUICategory@as(raw)" });
+    for (const r of d.rows || []) {
+      const f = r.fields || {};
+      D.meta.set(r.row_id, { name: f.Name || `#${r.row_id}`, icon: iconPath(f.Icon), price: f.PriceMid || 0, cat: f["ItemUICategory@as(raw)"] || 0 });
+    }
+  }));
+}
+const isCrystal = (id) => (id >= 2 && id <= 19) || D.meta.get(id)?.cat === CRYSTAL_CAT;
+
+/* ---------- レシピ ---------- */
+async function ensureRecipes(ids) {
+  const need = ids.filter((id) => !D.recipe.has(id) && !(id >= 2 && id <= 19));
+  const F = "ItemResult@as(raw),AmountResult,Ingredient@as(raw),AmountIngredient,CraftType.Name,RecipeLevelTable.ClassJobLevel,RecipeLevelTable.Stars";
+  await Promise.all(chunk(need, 40).map(async (part) => {
+    const res = await search("Recipe", orQuery("ItemResult", part), F);
+    const found = new Map();
+    for (const r of res) {
+      const f = r.fields || {};
+      const id = f["ItemResult@as(raw)"];
+      const ing = [];
+      (f["Ingredient@as(raw)"] || []).forEach((iid, i) => {
+        const q = f.AmountIngredient?.[i] || 0;
+        if (iid > 0 && q > 0) ing.push({ id: iid, q });
+      });
+      const rec = {
+        amount: f.AmountResult || 1, ing,
+        job: f.CraftType?.fields?.Name || "", lv: f.RecipeLevelTable?.fields?.ClassJobLevel || 0,
+        stars: f.RecipeLevelTable?.fields?.Stars || 0,
+      };
+      if (!found.has(id)) found.set(id, []);
+      found.get(id).push(rec);
+    }
+    for (const id of part) {
+      const list = found.get(id);
+      if (!list || !list.length) { D.recipe.set(id, null); continue; }
+      list.sort((a, b) => a.lv - b.lv || a.stars - b.stars);
+      const best = Object.assign({}, list[0]);
+      best.jobs = [...new Set(list.map((x) => x.job))];
+      D.recipe.set(id, best);
+    }
+  }));
+}
+
+/* ---------- NPC販売 ---------- */
+// まとめて検索し、結果が1ページに収まらなかった品だけ1品ずつ確認する
+async function ensureShop(ids) {
+  const need = ids.filter((id) => !D.shop.has(id) && !isCrystal(id));
+  await Promise.all(chunk(need, 10).map(async (part) => {
+    const d = await api("search", { sheets: "GilShopItem", query: orQuery("Item", part), fields: "Item@as(raw)", limit: 500 });
+    const sold = new Set((d.results || []).map((r) => r.fields?.["Item@as(raw)"]));
+    const unsure = [];
+    for (const id of part) {
+      if (sold.has(id)) D.shop.set(id, true);
+      else if (!d.next) D.shop.set(id, false);
+      else unsure.push(id);
+    }
+    await Promise.all(unsure.map(async (id) => {
+      const r = await api("search", { sheets: "GilShopItem", query: `Item=${id}`, fields: "Item@as(raw)", limit: 1 });
+      D.shop.set(id, (r.results || []).length > 0);
+    }));
+  }));
+}
+// 交換ショップ（トークン・軍票など）
+async function ensureExchange(ids) {
+  const need = ids.filter((id) => !D.exchange.has(id) && !isCrystal(id));
+  await Promise.all(chunk(need, 10).map(async (part) => {
+    const d = await api("search", { sheets: "SpecialShop", query: orQuery("Item[].Item[]", part), fields: "Name,Item[].Item@as(raw)", limit: 500 });
+    const names = new Map();
+    for (const r of d.results || []) {
+      const nm = r.fields?.Name;
+      if (!nm) continue;
+      for (const slot of r.fields?.Item || []) for (const iid of slot["Item@as(raw)"] || []) {
+        if (!part.includes(iid)) continue;
+        if (!names.has(iid)) names.set(iid, new Set());
+        names.get(iid).add(nm);
+      }
+    }
+    const unsure = [];
+    for (const id of part) {
+      if (names.has(id)) D.exchange.set(id, [...names.get(id)].slice(0, 3));
+      else if (!d.next) D.exchange.set(id, null);
+      else unsure.push(id);
+    }
+    await Promise.all(unsure.map(async (id) => {
+      const r = await api("search", { sheets: "SpecialShop", query: `Item[].Item[]=${id}`, fields: "Name", limit: 3 });
+      const n = [...new Set((r.results || []).map((x) => x.fields?.Name).filter(Boolean))];
+      D.exchange.set(id, n.length ? n : null);
+    }));
+  }));
+}
+
+/* ---------- 採集 ---------- */
+function mapCoord(pos, offset, sizeFactor) {
+  const c = (sizeFactor || 100) / 100;
+  return (41 / c) * (((pos + offset) * c + 1024) / 2048) + 1;
+}
+async function ensureGather(ids) {
+  const need = ids.filter((id) => !D.gather.has(id) && !isCrystal(id));
+  if (!need.length) return;
+  // 1. GatheringItem
+  const gi2item = new Map();
+  const giInfo = new Map();
+  for (const part of chunk(need, 40)) {
+    const res = await search("GatheringItem", orQuery("Item", part),
+      "Item@as(raw),GatheringItemLevel.GatheringItemLevel,GatheringItemLevel.Stars,IsHidden");
+    for (const r of res) {
+      const f = r.fields || {};
+      const item = f["Item@as(raw)"];
+      if (!item) continue;
+      gi2item.set(r.row_id, item);
+      const lv = f.GatheringItemLevel?.fields?.GatheringItemLevel || 0;
+      const prev = giInfo.get(item);
+      if (!prev || lv > prev.lv) giInfo.set(item, { lv, stars: f.GatheringItemLevel?.fields?.Stars || 0, hidden: !!f.IsHidden });
+    }
+  }
+  for (const id of need) if (!giInfo.has(id)) D.gather.set(id, null);
+  if (!gi2item.size) return;
+  // 2. GatheringPointBase
+  const baseInfo = new Map(); // baseId -> {type, lv, items:Set(itemId)}
+  for (const part of chunk([...gi2item.keys()], 40)) {
+    const res = await search("GatheringPointBase", orQuery("Item[]", part), "Item@as(raw),GatheringLevel,GatheringType@as(raw)");
+    for (const r of res) {
+      const f = r.fields || {};
+      const type = f["GatheringType@as(raw)"];
+      if (!(type in GATHER_TYPE)) continue;
+      const items = new Set();
+      for (const gi of f["Item@as(raw)"] || []) if (gi2item.has(gi)) items.add(gi2item.get(gi));
+      if (items.size) baseInfo.set(r.row_id, { type, lv: f.GatheringLevel || 0, items });
+    }
+  }
+  // 3. GatheringPoint（場所）
+  const basePoint = new Map(); // baseId -> {pointId, zone, place, map}
+  for (const part of chunk([...baseInfo.keys()], 40)) {
+    const res = await search("GatheringPoint", orQuery("GatheringPointBase", part),
+      "GatheringPointBase@as(raw),PlaceName.Name,TerritoryType.PlaceName.Name,TerritoryType.Map.SizeFactor,TerritoryType.Map.OffsetX,TerritoryType.Map.OffsetY");
+    for (const r of res) {
+      const f = r.fields || {};
+      const b = f["GatheringPointBase@as(raw)"];
+      const zone = f.TerritoryType?.fields?.PlaceName?.fields?.Name;
+      if (!zone || basePoint.has(b)) continue;
+      const m = f.TerritoryType?.fields?.Map?.fields || {};
+      basePoint.set(b, { pointId: r.row_id, zone, place: f.PlaceName?.fields?.Name || "", map: { sf: m.SizeFactor || 100, ox: m.OffsetX || 0, oy: m.OffsetY || 0 } });
+    }
+  }
+  // 4. 出現時間と座標
+  const pointIds = [...basePoint.values()].map((p) => p.pointId);
+  const timeByPoint = new Map();
+  await Promise.all(chunk(pointIds, 50).map(async (part) => {
+    const d = await api("sheet/GatheringPointTransient", { rows: part.join(","), fields: "EphemeralStartTime,EphemeralEndTime,GatheringRarePopTimeTable.StartTime,GatheringRarePopTimeTable.Duration" }).catch(() => null);
+    for (const r of d?.rows || []) {
+      const f = r.fields || {};
+      const wins = [];
+      const tt = f.GatheringRarePopTimeTable?.fields;
+      if (tt && f.GatheringRarePopTimeTable.value) {
+        (tt.StartTime || []).forEach((st, i) => {
+          if (st === 65535 || st == null) return;
+          const du = tt.Duration?.[i] || 0;
+          wins.push({ s: Math.floor(st / 100) * 60 + (st % 100), d: Math.floor(du / 100) * 60 + (du % 100) || 120 });
+        });
+      }
+      if (f.EphemeralStartTime !== 65535 && f.EphemeralStartTime != null && f.EphemeralEndTime !== 65535) {
+        const s = Math.floor(f.EphemeralStartTime / 100) * 60 + (f.EphemeralStartTime % 100);
+        const e = Math.floor(f.EphemeralEndTime / 100) * 60 + (f.EphemeralEndTime % 100);
+        wins.push({ s, d: ((e - s) + 1440) % 1440 || 240, eph: true });
+      }
+      timeByPoint.set(r.row_id, wins);
+    }
+  }));
+  const coordByBase = new Map();
+  const baseIds = [...basePoint.keys()];
+  await Promise.all(chunk(baseIds, 50).map(async (part) => {
+    let rows = [];
+    try { rows = (await api("sheet/ExportedGatheringPoint", { rows: part.join(","), fields: "X,Y" })).rows || []; }
+    catch (e) {
+      const each = await Promise.allSettled(part.map((id) => api(`sheet/ExportedGatheringPoint/${id}`, { fields: "X,Y" })));
+      rows = each.filter((x) => x.status === "fulfilled").map((x) => x.value);
+    }
+    for (const r of rows) if (r.fields && r.fields.X != null) coordByBase.set(r.row_id, { x: r.fields.X, y: r.fields.Y });
+  }));
+  // 5. まとめ
+  const locsByItem = new Map();
+  for (const [b, info] of baseInfo) {
+    const pt = basePoint.get(b);
+    if (!pt) continue;
+    const c = coordByBase.get(b);
+    const loc = {
+      type: info.type, lv: info.lv, zone: pt.zone, place: pt.place,
+      x: c ? mapCoord(c.x, pt.map.ox, pt.map.sf) : null,
+      y: c ? mapCoord(c.y, pt.map.oy, pt.map.sf) : null,
+      wins: timeByPoint.get(pt.pointId) || [],
+    };
+    for (const item of info.items) {
+      if (!locsByItem.has(item)) locsByItem.set(item, []);
+      locsByItem.get(item).push(loc);
+    }
+  }
+  for (const [item, gi] of giInfo) {
+    const locs = (locsByItem.get(item) || []).sort((a, b) => (a.wins.length > 0) - (b.wins.length > 0) || a.lv - b.lv);
+    // 同じ地名の重複を除く
+    const seen = new Set();
+    const uniq = locs.filter((l) => { const k = `${l.zone}|${l.place}|${l.wins.map((w) => w.s).join(",")}`; if (seen.has(k)) return false; seen.add(k); return true; });
+    D.gather.set(item, uniq.length ? Object.assign({}, gi, { locs: uniq }) : null);
+  }
+}
+
+/* ---------- 釣り ---------- */
+async function ensureFish(ids) {
+  const need = ids.filter((id) => !D.fish.has(id) && D.meta.get(id)?.cat === FISH_CAT);
+  for (const part of chunk(need, 30)) {
+    const res = await search("FishingSpot", orQuery("Item[]", part), "Item@as(raw),PlaceName.Name,TerritoryType.PlaceName.Name,GatheringLevel");
+    const by = new Map();
+    for (const r of res) {
+      const f = r.fields || {};
+      const zone = f.TerritoryType?.fields?.PlaceName?.fields?.Name;
+      if (!zone) continue;
+      for (const it of f["Item@as(raw)"] || []) {
+        if (!part.includes(it)) continue;
+        if (!by.has(it)) by.set(it, []);
+        by.get(it).push({ zone, place: f.PlaceName?.fields?.Name || "", lv: f.GatheringLevel || 0 });
+      }
+    }
+    for (const id of part) D.fish.set(id, by.get(id) || null);
+  }
+}
+
+/* ============================================================
+ * 計算
+ * ============================================================ */
+function activeTargets() {
+  const seqs = [], items = [];
+  for (const [k, t] of Object.entries(S.targets)) {
+    const r = remainOf(t);
+    if (!r) continue;
+    const id = Number(k.slice(1));
+    if (k[0] === "s" && D.seqById.has(id)) seqs.push({ id, remain: r });
+    if (k[0] === "i") items.push({ id, remain: r });
+  }
+  return { seqs, items };
+}
+
+// ルート（直接必要な素材）を作る
+function rootDemand(tg) {
+  const roots = new Map();
+  const add = (id, q) => roots.set(id, (roots.get(id) || 0) + q);
+  for (const s of tg.seqs) {
+    const det = D.seqDetail.get(s.id);
+    if (!det) continue;
+    for (const [id, q] of Object.entries(det.totals)) add(Number(id), q * s.remain);
+  }
+  for (const it of tg.items) {
+    const rec = D.recipe.get(it.id);
+    if (!rec) continue;
+    const crafts = Math.ceil(it.remain / rec.amount);
+    for (const g of rec.ing) add(g.id, g.q * crafts);
+  }
+  return roots;
+}
+
+// 全ノードを集める（自作オフの先は含めない）
+function collect(roots) {
+  const buy = new Set(S.buyOnly);
+  const nodes = new Set();
+  const order = []; // 後順
+  const state = new Map();
+  const visit = (id, depth) => {
+    if (state.get(id) === 2 || state.get(id) === 1) return;
+    state.set(id, 1);
+    nodes.add(id);
+    const rec = D.recipe.get(id);
+    if (rec && !buy.has(id) && !isCrystal(id) && depth < MAX_DEPTH) for (const g of rec.ing) visit(g.id, depth + 1);
+    state.set(id, 2);
+    order.push(id);
+  };
+  for (const id of roots.keys()) visit(id, 0);
+  return { nodes, topo: order.reverse() };
+}
+
+function compute() {
+  const tg = activeTargets();
+  const roots = rootDemand(tg);
+  const { nodes, topo } = collect(roots);
+  const buy = new Set(S.buyOnly);
+  const need = new Map();
+  const base = new Map(); // 所持数を考えない場合の必要数
+  for (const [id, q] of roots) { need.set(id, q); base.set(id, q); }
+  const crafts = new Map();
+  for (const id of topo) {
+    const rec = D.recipe.get(id);
+    const n = need.get(id) || 0;
+    const b = base.get(id) || 0;
+    if (rec && !buy.has(id) && !isCrystal(id)) {
+      const short = Math.max(0, n - (S.owned[id] || 0));
+      const c = Math.ceil(short / rec.amount);
+      const cb = Math.ceil(b / rec.amount);
+      crafts.set(id, c);
+      for (const g of rec.ing) {
+        need.set(g.id, (need.get(g.id) || 0) + c * g.q);
+        base.set(g.id, (base.get(g.id) || 0) + cb * g.q);
+      }
+    }
+  }
+  return { tg, roots, nodes, topo, need, base, crafts };
+}
+
+/* ============================================================
+ * データ取得の流れ
+ * ============================================================ */
+let gen = 0;
+let lastCalc = null;
+let loadError = null;
+async function refresh() {
+  const my = ++gen;
+  setStatus(true);
+  loadError = null;
+  try {
+    const tg = activeTargets();
+    await ensureSeqDetails(tg.seqs.map((s) => s.id));
+    await ensureRecipes(tg.items.map((i) => i.id));
+    // レシピを下までたどる
+    let frontier = [...rootDemand(tg).keys()];
+    const seen = new Set();
+    for (let depth = 0; depth < MAX_DEPTH && frontier.length; depth++) {
+      frontier = frontier.filter((id) => !seen.has(id));
+      frontier.forEach((id) => seen.add(id));
+      await ensureRecipes(frontier);
+      const next = [];
+      for (const id of frontier) { const r = D.recipe.get(id); if (r) for (const g of r.ing) if (!seen.has(g.id)) next.push(g.id); }
+      frontier = [...new Set(next)];
+    }
+    if (my !== gen) return;
+    // 必要なアイテムの情報
+    const all = [...seen];
+    await ensureMeta(all);
+    if (my !== gen) return;
+    renderMaterials(); // 先に数量だけ表示
+    const ends = all.filter((id) => !D.recipe.get(id) && !isCrystal(id));
+    await Promise.all([ensureShop(all), ensureExchange(all), ensureGather(ends)]);
+    await ensureFish(ends.filter((id) => !D.gather.get(id)));
+  } catch (e) {
+    console.error(e);
+    loadError = e;
+  }
+  if (my !== gen) return;
+  setStatus(false);
+  renderMaterials();
+  renderLeft();
+}
+function setStatus(loading) {
+  $("#matStatus").innerHTML = loading ? `<span style="display:inline-flex;gap:6px;align-items:center"><span class="spin" style="border-top-color:#fff"></span>読み込み中</span>` : "";
+}
+
+/* ============================================================
+ * エオルゼア時間
+ * ============================================================ */
+const ET_RATE = 3600 / 175;
+const etMinutes = () => Math.floor((Date.now() * ET_RATE) / 60000) % 1440;
+const pad = (n) => String(n).padStart(2, "0");
+const hhmm = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+function realDur(etMin) {
+  const sec = Math.round((etMin * 60) / ET_RATE);
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分${pad(s)}秒`;
+}
+function winStatus(wins) {
+  // 最も近い出現を返す
+  const now = etMinutes();
+  let best = null;
+  for (const w of wins) {
+    const since = (now - w.s + 1440) % 1440;
+    if (since < w.d) return { live: true, left: w.d - since };
+    const wait = (w.s - now + 1440) % 1440;
+    if (!best || wait < best.wait) best = { live: false, wait };
+  }
+  return best;
+}
+function timeBadge(wins) {
+  const st = winStatus(wins);
+  if (!st) return "";
+  return st.live
+    ? `<span class="badge b-time live" data-wins='${JSON.stringify(wins)}'>出現中 あと${realDur(st.left)}</span>`
+    : `<span class="badge b-time" data-wins='${JSON.stringify(wins)}'>出現まで ${realDur(st.wait)}</span>`;
+}
+function tickClock() {
+  $("#etClock").textContent = hhmm(etMinutes());
+  document.querySelectorAll(".b-time[data-wins]").forEach((el) => {
+    const st = winStatus(JSON.parse(el.dataset.wins));
+    if (!st) return;
+    el.classList.toggle("live", st.live);
+    el.textContent = st.live ? `出現中 あと${realDur(st.left)}` : `出現まで ${realDur(st.wait)}`;
+  });
+}
+
+/* ============================================================
+ * 描画：タブ
+ * ============================================================ */
+function plannedCount() {
+  return Object.values(S.targets).filter((t) => (t.p || 0) > 0).length;
+}
+function renderTabs() {
+  $("#tabs").innerHTML = TABS.map((t) => {
+    const cnt = t.key === "plan" ? plannedCount() : 0;
+    return `<button data-tab="${t.key}" class="${S.tab === t.key ? "on" : ""}">${t.label}${cnt ? `<span class="cnt">${cnt}</span>` : ""}</button>`;
+  }).join("");
+}
+
+/* ============================================================
+ * 描画：左パネル
+ * ============================================================ */
+function stepper(key, field, label, val) {
+  return `<div class="stp"><label>${label}</label><div class="box">
+    <button data-step="${key}" data-f="${field}" data-d="-1" aria-label="${label}を減らす">−</button>
+    <input type="number" min="0" inputmode="numeric" data-tkey="${key}" data-f="${field}" value="${val || 0}">
+    <button data-step="${key}" data-f="${field}" data-d="1" aria-label="${label}を増やす">＋</button></div></div>`;
+}
+function seqRow(s) {
+  const key = "s" + s.id;
+  const t = S.targets[key] || {};
+  const det = D.seqDetail.get(s.id);
+  return `<div class="trow ${remainOf(t) ? "active" : ""}" data-row="${key}">
+    <img class="ic" loading="lazy" src="${iconUrl(s.icon)}" alt="">
+    <div><div class="nm">${esc(s.name)}</div>
+      <div class="meta">${esc(s.type)}${s.draft ? ` ／ 要${esc(s.draft)}` : ""}</div></div>
+    <div class="steps">${stepper(key, "p", "製作予定", t.p)}${stepper(key, "d", "製作済み", t.d)}</div>
+    <details class="phases" data-seq="${s.id}"><summary>工程ごとの納品物</summary>${det ? phaseTable(det) : `<div class="note">開くと読み込みます</div>`}</details>
+  </div>`;
+}
+function phaseTable(det) {
+  let h = "";
+  det.parts.forEach((p) => {
+    p.phases.forEach((ph, i) => {
+      h += `<table><tr><th colspan="3">${esc(p.name)}　第${i + 1}工程</th></tr>`;
+      for (const it of ph) {
+        const m = D.meta.get(it.id);
+        h += `<tr><td>${m ? esc(m.name) : "#" + it.id}</td><td class="n">${it.set}個 × ${it.sets}回</td><td class="n"><b>${fmt(it.set * it.sets)}</b></td></tr>`;
+      }
+      h += `</table>`;
+    });
+  });
+  return h || `<div class="note">データなし</div>`;
+}
+function itemRow(id) {
+  const key = "i" + id;
+  const t = S.targets[key] || {};
+  const it = S.items[id] || {};
+  const rec = D.recipe.get(id);
+  return `<div class="trow ${remainOf(t) ? "active" : ""}" data-row="${key}">
+    <img class="ic" loading="lazy" src="${iconUrl(it.icon)}" alt="">
+    <div><div class="nm"><a href="${DB_URL + encodeURIComponent(it.name || "")}" target="_blank" rel="noopener">${esc(it.name)}</a></div>
+      <div class="meta">${rec ? `${esc(rec.jobs.join("・"))} Lv${rec.lv}${"★".repeat(rec.stars)}${rec.amount > 1 ? ` ／ 1回で${rec.amount}個` : ""}` : ""}
+      <button class="iconbtn" data-remove="${id}" title="リストから外す">外す</button></div></div>
+    <div class="steps">${stepper(key, "p", "製作予定", t.p)}${stepper(key, "d", "製作済み", t.d)}</div>
+  </div>`;
+}
+
+let searchResults = [];
+let searchMsg = "";
+function renderLeft() {
+  const el = $("#leftPanel");
+  const tab = S.tab;
+  if (tab === "item") {
+    const ids = Object.keys(S.items).map(Number);
+    el.innerHTML = `<div class="ph">アイテム検索<span class="r">製作レシピのあるアイテム</span></div>
+      <form class="search" id="searchForm"><input id="searchInput" type="search" placeholder="アイテム名の一部（例：ミスリル）" autocomplete="off"><button class="btn">検索</button></form>
+      <div id="searchRes">${renderSearchResults()}</div>
+      <div class="group-h">追加したアイテム</div>
+      ${ids.length ? ids.map(itemRow).join("") : `<div class="empty">検索結果の「追加」で、ここに並びます。</div>`}`;
+    return;
+  }
+  if (tab === "plan") {
+    const keys = Object.keys(S.targets).filter((k) => (S.targets[k].p || 0) > 0);
+    const rows = keys.map((k) => {
+      const id = Number(k.slice(1));
+      if (k[0] === "s") { const s = D.seqById.get(id); return s ? seqRow(s) : ""; }
+      return S.items[id] ? itemRow(id) : "";
+    }).join("");
+    el.innerHTML = `<div class="ph">製作予定の一覧</div>${rows || `<div class="empty">製作予定はまだありません。<br>各タブで「製作予定」を1以上にしてください。</div>`}
+      <div class="help"><b>使い方</b><br>・製作予定と製作済みを入れると、残りの分だけ素材を計算します。<br>・所持数を入れた中間素材は、その分だけ下位の素材が減ります。<br>・中間素材の「自作」をオフにすると、買う・もらう扱いになり下位素材を計算しません。<br>・入力内容はこのブラウザに保存されます。</div>`;
+    return;
+  }
+  const list = D.seqList.filter((s) => s.tab === tab);
+  const groups = [...new Set(list.map((s) => s.group))];
+  const sel = (S.chips[tab] || []).filter((g) => groups.includes(g));
+  const shown = sel.length ? groups.filter((g) => sel.includes(g)) : groups;
+  const label = TABS.find((t) => t.key === tab).label;
+  el.innerHTML = `<div class="ph">${label}<span class="r">${list.length}件</span></div>
+    <div class="chips">${groups.map((g) => `<button class="chip ${sel.includes(g) ? "on" : ""}" data-chip="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+    ${list.length ? shown.map((g) => `<div class="group-h">${esc(g)}</div>` + list.filter((s) => s.group === g).map(seqRow).join("")).join("") : `<div class="empty">データを読み込めませんでした。</div>`}`;
+}
+function renderSearchResults() {
+  if (searchMsg) return `<div class="note">${esc(searchMsg)}</div>`;
+  if (!searchResults.length) return "";
+  return searchResults.map((r) => `<div class="trow">
+    <img class="ic sm" loading="lazy" src="${iconUrl(r.icon)}" alt="">
+    <div><div class="nm" style="font-weight:500">${esc(r.name)}</div><div class="meta">${esc(r.jobs.join("・"))} Lv${r.lv}${"★".repeat(r.stars)}</div></div>
+    <button class="btn ${S.items[r.id] ? "sub" : ""}" data-add="${r.id}">${S.items[r.id] ? "追加済み" : "追加"}</button></div>`).join("");
+}
+async function doSearch(text) {
+  text = text.trim().replace(/"/g, "");
+  if (!text) return;
+  searchMsg = "検索中…"; searchResults = []; $("#searchRes").innerHTML = renderSearchResults();
+  try {
+    const res = await search("Recipe", `ItemResult.Name~"${text}"`,
+      "ItemResult.Name,ItemResult.Icon,AmountResult,CraftType.Name,RecipeLevelTable.ClassJobLevel,RecipeLevelTable.Stars", 1);
+    const by = new Map();
+    for (const r of res) {
+      const f = r.fields || {};
+      const id = f.ItemResult?.value;
+      if (!id || !f.ItemResult.fields?.Name) continue;
+      const o = by.get(id) || { id, name: f.ItemResult.fields.Name, icon: iconPath(f.ItemResult.fields.Icon), jobs: [], lv: 999, stars: 0 };
+      const job = f.CraftType?.fields?.Name; if (job && !o.jobs.includes(job)) o.jobs.push(job);
+      const lv = f.RecipeLevelTable?.fields?.ClassJobLevel || 0;
+      if (lv < o.lv) { o.lv = lv; o.stars = f.RecipeLevelTable?.fields?.Stars || 0; }
+      by.set(id, o);
+    }
+    searchResults = [...by.values()].slice(0, 60);
+    searchMsg = searchResults.length ? "" : "該当するレシピが見つかりませんでした。";
+  } catch (e) {
+    searchMsg = "検索に失敗しました。時間をおいて再度お試しください。";
+  }
+  $("#searchRes").innerHTML = renderSearchResults();
+}
+
+/* ============================================================
+ * 描画：素材
+ * ============================================================ */
+function jobBadge(rec) {
+  return `<span class="badge b-job">${esc(rec.jobs.join("・"))}</span><span class="badge b-lv">Lv${rec.lv}${rec.stars ? " " + "★".repeat(rec.stars) : ""}</span>`;
+}
+function shopBadge(id) {
+  let h = "";
+  if (D.shop.get(id)) {
+    const m = D.meta.get(id);
+    h += `<span class="badge b-shop" title="NPCからギルで購入できます">SHOP ${m?.price ? fmt(m.price) + "G" : ""}</span>`;
+  }
+  const ex = D.exchange.get(id);
+  if (ex) h += `<span class="badge b-ex" title="${esc(ex.join("／"))}">交換</span>`;
+  return h;
+}
+function nameLink(id) {
+  const m = D.meta.get(id);
+  const n = m?.name || `#${id}`;
+  return `<a href="${DB_URL + encodeURIComponent(n)}" target="_blank" rel="noopener">${esc(n)}</a>`;
+}
+function qtyBlock(id, c) {
+  const n = c.need.get(id) || 0;
+  const own = S.owned[id] || 0;
+  const shown = S.opt.mode === "remain" ? Math.max(0, n - own) : n;
+  return `<div class="qty">
+    <div class="qbox"><label>${S.opt.mode === "remain" ? "残り" : "必要数"}</label><div class="v" data-need="${id}">${fmt(shown)}</div></div>
+    <div class="qbox"><label>所持数</label><input class="num" type="number" min="0" inputmode="numeric" data-own="${id}" value="${own || ""}" placeholder="0"></div>
+    <button class="iconbtn" data-copy="${id}" title="名前をコピー">⧉</button></div>`;
+}
+function shortLine(id, c, isInter) {
+  const n = c.need.get(id) || 0, own = S.owned[id] || 0;
+  const short = Math.max(0, n - own);
+  const reduced = (c.base.get(id) || 0) - n;
+  const red = reduced > 0 ? `<span style="color:var(--muted);font-weight:400">（所持中間素材で −${fmt(reduced)}）</span> ` : "";
+  if (!short) return `<div class="short ok" data-short="${id}">${red}✓ 足りています</div>`;
+  if (isInter && !S.buyOnly.includes(id)) {
+    const rec = D.recipe.get(id);
+    const times = c.crafts.get(id) || 0;
+    return `<div class="short ng" data-short="${id}">${red}作る ${fmt(times)}回${rec.amount > 1 ? `（${fmt(times * rec.amount)}個）` : ""}</div>`;
+  }
+  return `<div class="short ng" data-short="${id}">${red}不足 ${fmt(short)}${isInter ? "（購入・入手）" : ""}</div>`;
+}
+function locHtml(id) {
+  const g = D.gather.get(id);
+  const out = [];
+  if (g) {
+    const show = g.locs.slice(0, 3);
+    for (const l of show) {
+      const xy = l.x != null ? ` (X:${l.x.toFixed(1)} Y:${l.y.toFixed(1)})` : "";
+      const tm = l.wins.length ? ` ${l.wins.map((w) => `ET ${hhmm(w.s)}〜${hhmm(w.s + w.d)}`).join(" / ")} ${timeBadge(l.wins)}` : "";
+      out.push(`<div>${GATHER_TYPE[l.type]} Lv${l.lv}：${esc(l.zone)}${l.place ? "・" + esc(l.place) : ""}${xy}${tm}</div>`);
+    }
+    if (g.locs.length > 3) out.push(`<div>ほか ${g.locs.length - 3} か所</div>`);
+  }
+  const f = D.fish.get(id);
+  if (f) {
+    for (const l of f.slice(0, 2)) out.push(`<div>釣り Lv${l.lv}：${esc(l.zone)}・${esc(l.place)}</div>`);
+    if (f.length > 2) out.push(`<div>ほか ${f.length - 2} か所</div>`);
+  }
+  return out.length ? `<div class="loc">${out.join("")}</div>` : "";
+}
+function endKind(id) {
+  if (isCrystal(id)) return "crystal";
+  const g = D.gather.get(id);
+  if (g) return g.locs.every((l) => l.wins.length) ? "timed" : "gather";
+  if (D.fish.get(id)) return "fish";
+  if (D.shop.get(id)) return "shop";
+  if (D.exchange.get(id)) return "exchange";
+  return "other";
+}
+const END_GROUPS = [
+  ["timed", "末端素材：時間限定の採集品", "orange"],
+  ["gather", "末端素材：採集品", "green"],
+  ["fish", "末端素材：釣り", ""],
+  ["shop", "末端素材：NPC販売", "orange"],
+  ["exchange", "末端素材：交換ショップ", "orange"],
+  ["other", "末端素材：その他（ドロップ・交換など）", "gray"],
+  ["crystal", "クリスタル", "gray"],
+];
+
+function renderMaterials() {
+  const c = compute();
+  lastCalc = c;
+  const body = $("#matBody");
+  $("#errBox").innerHTML = loadError ? `<div class="err">データの取得に失敗しました（${esc(loadError.message)}）。<button class="btn warn" id="retry">再試行</button></div>` : "";
+  if (!c.roots.size) {
+    $("#summary").innerHTML = "";
+    body.innerHTML = `<div class="empty">左のリストで「製作予定」を入れると、必要な素材がここに表示されます。</div>`;
+    return;
+  }
+  const onlyShort = S.opt.filter === "short";
+  const shortOf = (id) => Math.max(0, (c.need.get(id) || 0) - (S.owned[id] || 0));
+  const inter = [], ends = [];
+  for (const id of c.nodes) {
+    if (!D.meta.has(id)) continue;
+    if (D.recipe.get(id)) inter.push(id); else ends.push(id);
+  }
+  inter.sort((a, b) => (D.recipe.get(b).lv - D.recipe.get(a).lv) || (D.recipe.get(b).stars - D.recipe.get(a).stars) || b - a);
+
+  // 集計
+  let gil = 0, shortKinds = 0, craftTimes = 0;
+  for (const id of c.nodes) {
+    const s = shortOf(id);
+    const isInter = !!D.recipe.get(id);
+    if (isInter && !S.buyOnly.includes(id)) craftTimes += c.crafts.get(id) || 0;
+    if (s && (!isInter || S.buyOnly.includes(id))) { shortKinds++; if (D.shop.get(id)) gil += s * (D.meta.get(id)?.price || 0); }
+  }
+  $("#summary").innerHTML = `
+    <div>中間素材の製作 <b>${fmt(craftTimes)}</b> 回</div>
+    <div>不足している素材 <b>${fmt(shortKinds)}</b> 種類</div>
+    <div title="NPC販売のある不足素材をすべてNPCから買った場合">NPC購入した場合 <b class="gil">${fmt(gil)}</b> ギル</div>`;
+
+  let h = "";
+  const interRows = inter.filter((id) => !onlyShort || shortOf(id)).map((id) => {
+    const rec = D.recipe.get(id);
+    const self = !S.buyOnly.includes(id);
+    return `<div class="mcard ${shortOf(id) ? "" : "done"}" data-card="${id}">
+      <img class="ic" loading="lazy" src="${iconUrl(D.meta.get(id)?.icon)}" alt="">
+      <div><div class="nm">${nameLink(id)}</div>
+        <div class="info">${jobBadge(rec)}${shopBadge(id)}${self ? "" : `<span class="badge b-buy">自作しない</span>`}
+        <label class="chk" title="オフにすると下位素材を計算せず、購入・入手する扱いにします">自作 <span class="sw"><input type="checkbox" data-self="${id}" ${self ? "checked" : ""}><span></span></span></label></div></div>
+      ${qtyBlock(id, c)}${shortLine(id, c, true)}</div>`;
+  }).join("");
+  h += `<div class="ph">中間素材<span class="r">${inter.length}種類</span></div>${interRows || `<div class="empty">${inter.length ? "不足している中間素材はありません" : "中間素材はありません"}</div>`}`;
+
+  for (const [kind, label, color] of END_GROUPS) {
+    const ids = ends.filter((id) => endKind(id) === kind);
+    if (!ids.length) continue;
+    ids.sort((a, b) => {
+      const ga = D.gather.get(a), gb = D.gather.get(b);
+      return ((gb?.lv || 0) - (ga?.lv || 0)) || (b - a);
+    });
+    const rows = ids.filter((id) => !onlyShort || shortOf(id)).map((id) => {
+      const g = D.gather.get(id);
+      const info = [];
+      if (g) info.push(`<span class="badge b-gather">採集</span><span class="badge b-lv">Lv${g.lv}${g.stars ? " " + "★".repeat(g.stars) : ""}</span>${g.hidden ? `<span class="badge b-hidden">隠し</span>` : ""}`);
+      if (D.fish.get(id)) info.push(`<span class="badge b-fish">釣り</span>`);
+      info.push(shopBadge(id));
+      const ex = D.exchange.get(id);
+      if (ex) info.push(`<span>${esc(ex.join("／"))}</span>`);
+      if (kind === "other") info.push(`<a href="${DB_URL + encodeURIComponent(D.meta.get(id)?.name || "")}" target="_blank" rel="noopener">入手方法をエオルゼアデータベースで確認</a>`);
+      if (kind === "crystal") info.push(`各地の採集場所・マーケットボードで入手`);
+      return `<div class="mcard ${shortOf(id) ? "" : "done"}" data-card="${id}">
+        <img class="ic" loading="lazy" src="${iconUrl(D.meta.get(id)?.icon)}" alt="">
+        <div><div class="nm">${nameLink(id)}</div><div class="info">${info.join("")}</div></div>
+        ${qtyBlock(id, c)}${locHtml(id)}${shortLine(id, c, false)}</div>`;
+    }).join("");
+    h += `<div class="ph ${color}">${label}<span class="r">${ids.length}種類</span></div>${rows || `<div class="empty">不足している素材はありません</div>`}`;
+  }
+  h += `<div class="note">※ 素材に複数のレシピがある場合は、レシピLvが最も低いもので計算しています。NPC販売価格は目安です。</div>`;
+  body.innerHTML = h;
+}
+
+// 所持数の入力時は、カードを作り直さずに数値だけ更新する
+function patchNumbers() {
+  const c = compute();
+  lastCalc = c;
+  document.querySelectorAll("[data-need]").forEach((el) => {
+    const id = Number(el.dataset.need);
+    const n = c.need.get(id) || 0;
+    el.textContent = fmt(S.opt.mode === "remain" ? Math.max(0, n - (S.owned[id] || 0)) : n);
+  });
+  document.querySelectorAll("[data-short]").forEach((el) => {
+    const id = Number(el.dataset.short);
+    const tmp = document.createElement("div");
+    tmp.innerHTML = shortLine(id, c, !!D.recipe.get(id));
+    el.replaceWith(tmp.firstElementChild);
+  });
+  document.querySelectorAll("[data-card]").forEach((el) => {
+    const id = Number(el.dataset.card);
+    el.classList.toggle("done", !Math.max(0, (c.need.get(id) || 0) - (S.owned[id] || 0)));
+  });
+}
+
+/* ============================================================
+ * 不足リストのコピー
+ * ============================================================ */
+function shortListText() {
+  const c = lastCalc || compute();
+  const lines = [];
+  const shortOf = (id) => Math.max(0, (c.need.get(id) || 0) - (S.owned[id] || 0));
+  const inter = [...c.nodes].filter((id) => D.recipe.get(id) && shortOf(id));
+  const ends = [...c.nodes].filter((id) => !D.recipe.get(id) && shortOf(id));
+  const nm = (id) => D.meta.get(id)?.name || `#${id}`;
+  if (inter.length) {
+    lines.push("【中間素材】");
+    for (const id of inter) {
+      if (S.buyOnly.includes(id)) lines.push(`${nm(id)} ×${shortOf(id)}（購入・入手）`);
+      else lines.push(`${nm(id)} ×${shortOf(id)}（${c.crafts.get(id)}回製作）`);
+    }
+  }
+  for (const [kind, label] of END_GROUPS) {
+    const ids = ends.filter((id) => endKind(id) === kind);
+    if (!ids.length) continue;
+    lines.push(`【${label.replace("末端素材：", "")}】`);
+    for (const id of ids) lines.push(`${nm(id)} ×${shortOf(id)}`);
+  }
+  return lines.join("\n");
+}
+
+/* ============================================================
+ * イベント
+ * ============================================================ */
+function setTarget(key, field, val) {
+  const t = S.targets[key] || { p: 0, d: 0 };
+  t[field] = toInt(val);
+  if (!t.p && !t.d) delete S.targets[key]; else S.targets[key] = t;
+  saveState();
+}
+let refreshTimer;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refresh, 250);
+}
+function updateRowState(key) {
+  document.querySelectorAll(`[data-row="${key}"]`).forEach((row) => {
+    row.classList.toggle("active", remainOf(S.targets[key]) > 0);
+    row.querySelectorAll("input[data-tkey]").forEach((inp) => { if (document.activeElement !== inp) inp.value = (S.targets[key] || {})[inp.dataset.f] || 0; });
+  });
+  renderTabs();
+}
+const confirmArm = new Map();
+function armed(btn, label) {
+  if (confirmArm.get(btn)) { confirmArm.delete(btn); btn.textContent = label; return true; }
+  confirmArm.set(btn, true);
+  btn.textContent = "もう一度押すと実行";
+  setTimeout(() => { if (confirmArm.get(btn)) { confirmArm.delete(btn); btn.textContent = label; } }, 3000);
+  return false;
+}
+
+function bind() {
+  $("#tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]"); if (!b) return;
+    S.tab = b.dataset.tab; saveState(); renderTabs(); renderLeft();
+  });
+  const left = $("#leftPanel");
+  left.addEventListener("click", (e) => {
+    const step = e.target.closest("[data-step]");
+    if (step) {
+      const key = step.dataset.step, f = step.dataset.f;
+      const cur = (S.targets[key] || {})[f] || 0;
+      setTarget(key, f, cur + Number(step.dataset.d));
+      updateRowState(key); scheduleRefresh(); return;
+    }
+    const chip = e.target.closest("[data-chip]");
+    if (chip) {
+      const g = chip.dataset.chip;
+      const arr = S.chips[S.tab] || [];
+      S.chips[S.tab] = arr.includes(g) ? arr.filter((x) => x !== g) : [...arr, g];
+      saveState(); renderLeft(); return;
+    }
+    const add = e.target.closest("[data-add]");
+    if (add) {
+      const id = Number(add.dataset.add);
+      const r = searchResults.find((x) => x.id === id);
+      if (r && !S.items[id]) {
+        S.items[id] = { name: r.name, icon: r.icon };
+        if (!S.targets["i" + id]) S.targets["i" + id] = { p: 1, d: 0 };
+        saveState(); renderLeft(); renderTabs(); scheduleRefresh(); toast(`${r.name} を追加しました`);
+      }
+      return;
+    }
+    const rm = e.target.closest("[data-remove]");
+    if (rm) {
+      const id = Number(rm.dataset.remove);
+      delete S.items[id]; delete S.targets["i" + id];
+      saveState(); renderLeft(); renderTabs(); scheduleRefresh(); return;
+    }
+  });
+  left.addEventListener("change", (e) => {
+    const inp = e.target.closest("input[data-tkey]");
+    if (!inp) return;
+    setTarget(inp.dataset.tkey, inp.dataset.f, inp.value);
+    updateRowState(inp.dataset.tkey); scheduleRefresh();
+  });
+  left.addEventListener("toggle", async (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open || !d.dataset.seq) return;
+    const id = Number(d.dataset.seq);
+    try {
+      await ensureSeqDetails([id]);
+      const det = D.seqDetail.get(id);
+      await ensureMeta(Object.keys(det.totals).map(Number));
+      d.innerHTML = `<summary>工程ごとの納品物</summary>${phaseTable(det)}`;
+    } catch (err) {
+      d.innerHTML = `<summary>工程ごとの納品物</summary><div class="note">読み込みに失敗しました</div>`;
+    }
+  }, true);
+  left.addEventListener("submit", (e) => {
+    if (e.target.id !== "searchForm") return;
+    e.preventDefault(); doSearch($("#searchInput").value);
+  });
+
+  const mat = $("#matPanel");
+  mat.addEventListener("input", (e) => {
+    const inp = e.target.closest("input[data-own]");
+    if (!inp) return;
+    const id = Number(inp.dataset.own);
+    const v = toInt(inp.value);
+    if (v) S.owned[id] = v; else delete S.owned[id];
+    saveState(); patchNumbers();
+  });
+  mat.addEventListener("change", (e) => {
+    const sw = e.target.closest("input[data-self]");
+    if (sw) {
+      const id = Number(sw.dataset.self);
+      S.buyOnly = sw.checked ? S.buyOnly.filter((x) => x !== id) : [...new Set([...S.buyOnly, id])];
+      saveState(); scheduleRefresh(); return;
+    }
+    if (e.target.id === "optIsearch") { S.opt.isearch = e.target.checked; saveState(); }
+  });
+  mat.addEventListener("click", (e) => {
+    const cp = e.target.closest("[data-copy]");
+    if (cp) { copyName(D.meta.get(Number(cp.dataset.copy))?.name || ""); return; }
+    const f = e.target.closest("[data-f]");
+    if (f && f.closest("#filterSeg")) { S.opt.filter = f.dataset.f; saveState(); syncOpts(); renderMaterials(); return; }
+    const m = e.target.closest("[data-m]");
+    if (m) { S.opt.mode = m.dataset.m; saveState(); syncOpts(); renderMaterials(); return; }
+    if (e.target.id === "retry") { refresh(); return; }
+    if (e.target.id === "copyShort") { const t = shortListText(); t ? copyText(t) : toast("不足している素材はありません"); return; }
+    if (e.target.id === "clearOwned") { if (!armed(e.target, "所持数をリセット")) return; S.owned = {}; saveState(); renderMaterials(); toast("所持数をリセットしました"); return; }
+    if (e.target.id === "clearPlan") {
+      if (!armed(e.target, "製作予定をクリア")) return;
+      S.targets = {}; saveState(); renderTabs(); renderLeft(); refresh(); toast("製作予定をクリアしました"); return;
+    }
+  });
+}
+function syncOpts() {
+  document.querySelectorAll("#filterSeg button").forEach((b) => b.classList.toggle("on", b.dataset.f === S.opt.filter));
+  document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.m === S.opt.mode));
+  $("#optIsearch").checked = !!S.opt.isearch;
+}
+
+/* ============================================================
+ * 起動
+ * ============================================================ */
+async function init() {
+  loadState();
+  bind();
+  syncOpts();
+  renderTabs();
+  $("#leftPanel").innerHTML = `<div class="loading"><span class="spin"></span>工房データを読み込み中…</div>`;
+  tickClock();
+  setInterval(tickClock, 3000);
+  try {
+    await loadSeqList();
+  } catch (e) {
+    console.error(e);
+    $("#leftPanel").innerHTML = `<div class="err">工房データの取得に失敗しました。<button class="btn warn" onclick="location.reload()">再試行</button></div>`;
+    return;
+  }
+  renderLeft();
+  refresh();
+}
+init();
+})();
+</script>
+</body>
+</html>
