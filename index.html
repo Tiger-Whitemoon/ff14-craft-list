@@ -896,11 +896,16 @@ function renderLeft() {
   const list = D.seqList.filter((s) => s.tab === tab);
   const groups = [...new Set(list.map((s) => s.group))];
   const sel = (S.chips[tab] || []).filter((g) => groups.includes(g));
-  const shown = sel.length ? groups.filter((g) => sel.includes(g)) : groups;
+  // 種類が1つだけのときは選ばなくても表示し、複数あるときは選んだ種類だけ表示する
+  const shown = groups.length === 1 ? groups : groups.filter((g) => sel.includes(g));
   const label = TABS.find((t) => t.key === tab).label;
+  let body;
+  if (!list.length) body = `<div class="empty">データを読み込めませんでした。</div>`;
+  else if (!shown.length) body = `<div class="empty">上のボタンで種類を選ぶと、製作物が表示されます。<br>複数選ぶこともできます。</div>`;
+  else body = shown.map((g) => `<div class="group-h">${esc(g)}</div>` + list.filter((s) => s.group === g).map(seqRow).join("")).join("");
   el.innerHTML = `<div class="ph">${label}<span class="r">${list.length}件</span></div>
-    <div class="chips">${groups.map((g) => `<button class="chip ${sel.includes(g) ? "on" : ""}" data-chip="${esc(g)}">${esc(g)}</button>`).join("")}</div>
-    ${list.length ? shown.map((g) => `<div class="group-h">${esc(g)}</div>` + list.filter((s) => s.group === g).map(seqRow).join("")).join("") : `<div class="empty">データを読み込めませんでした。</div>`}`;
+    ${groups.length > 1 ? `<div class="chips">${groups.map((g) => `<button class="chip ${sel.includes(g) ? "on" : ""}" data-chip="${esc(g)}">${esc(g)}</button>`).join("")}</div>` : ""}
+    ${body}`;
 }
 function renderSearchResults() {
   if (searchMsg) return `<div class="note">${esc(searchMsg)}</div>`;
