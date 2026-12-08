@@ -39,8 +39,30 @@ nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:12px 0 8px}
 nav.tabs button{border:1px solid var(--line);background:var(--panel);border-radius:8px 8px 0 0;padding:7px 14px;font-weight:600;color:var(--muted)}
 nav.tabs button.on{background:var(--head2);color:#fff;border-color:var(--head2)}
 nav.tabs .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;text-align:center}
-.layout{display:grid;grid-template-columns:minmax(330px,440px) 1fr;gap:12px;align-items:start}
-@media (max-width:860px){.layout{grid-template-columns:1fr}}
+/* PC：3列（製作物｜必要素材｜製作手順）、中くらいの幅：手順は素材の下、スマホ：縦1列で手順は一番下 */
+.layout{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr) minmax(280px,340px);gap:12px;align-items:start}
+#stepPanel{position:sticky;top:64px;max-height:calc(100vh - 76px);display:flex;flex-direction:column}
+#stepBody{overflow-y:auto}
+@media (max-width:1199px){
+  .layout{grid-template-columns:minmax(320px,420px) minmax(0,1fr)}
+  #stepPanel{grid-column:2;position:static;max-height:none}
+}
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  #stepPanel{grid-column:auto}
+}
+.wrap{max-width:1680px}
+.step{display:grid;grid-template-columns:26px 28px 1fr;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.step:last-child{border-bottom:none}
+.step .no{width:24px;height:24px;border-radius:50%;background:var(--head2);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.step .nm{font-weight:600;font-size:13px;line-height:1.35}
+.step .sm{font-size:11.5px;color:var(--muted)}
+.step .cnt{font-weight:700;color:var(--text)}
+.step.done{opacity:.45}
+.step.done .nm{text-decoration:line-through}
+.step.done .no{background:var(--ok)}
+.step.final .no{background:var(--accent)}
+.step-h{background:var(--panel2);padding:4px 10px;font-size:12px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
 .ph{background:var(--head2);color:#fff;padding:6px 10px;font-weight:700;display:flex;align-items:center;gap:8px}
 .ph.orange{background:var(--accent)}
@@ -155,7 +177,6 @@ footer{margin-top:20px;text-align:center;font-size:11.5px;color:var(--muted);lin
   <nav class="tabs" id="tabs"></nav>
   <div class="layout">
     <section class="panel" id="leftPanel"></section>
-    <div class="stack">
       <section class="panel" id="matPanel">
         <div class="ph orange">必要素材<span class="r" id="matStatus"></span></div>
         <div class="toolbar">
@@ -172,7 +193,14 @@ footer{margin-top:20px;text-align:center;font-size:11.5px;color:var(--muted);lin
         <div class="summary" id="summary"></div>
         <div id="matBody"></div>
       </section>
-    </div>
+    <section class="panel" id="stepPanel">
+      <div class="ph green">製作手順<span class="r" id="stepCount"></span></div>
+      <div class="toolbar">
+        <button class="btn sub" id="copySteps">手順をコピー</button>
+        <button class="btn sub" id="clearSteps">チェックを外す</button>
+      </div>
+      <div id="stepBody"></div>
+    </section>
   </div>
 
   <footer>
@@ -220,6 +248,7 @@ const defaultState = () => ({
   opt: { filter: "all", mode: "total", isearch: false },
   tab: "sub",
   chips: {},     // tab -> [group]
+  stepDone: {},  // 製作手順の完了チェック
 });
 let S = defaultState();
 function loadState() {
@@ -1025,6 +1054,7 @@ const END_GROUPS = [
 function renderMaterials() {
   const c = compute();
   lastCalc = c;
+  renderSteps(c);
   const body = $("#matBody");
   $("#errBox").innerHTML = loadError ? `<div class="err">データの取得に失敗しました（${esc(loadError.message)}）。<button class="btn warn" id="retry">再試行</button></div>` : "";
   if (!c.roots.size) {
@@ -1095,10 +1125,93 @@ function renderMaterials() {
   body.innerHTML = h;
 }
 
+/* ============================================================
+ * 製作手順（下位の中間素材 → 上位の中間素材 → 完成品）
+ * ============================================================ */
+function buildSteps(c) {
+  const buy = new Set(S.buyOnly);
+  const crafted = (id) => !!D.recipe.get(id) && !buy.has(id) && !isCrystal(id) && D.meta.has(id);
+  // 段階＝その素材を作るまでに必要な製作の深さ（末端素材だけで作れるものが1）
+  const memo = new Map();
+  const height = (id, seen = new Set()) => {
+    if (memo.has(id)) return memo.get(id);
+    if (!crafted(id) || seen.has(id)) return 0;
+    seen.add(id);
+    let h = 0;
+    for (const g of D.recipe.get(id).ing) h = Math.max(h, height(g.id, seen));
+    seen.delete(id);
+    memo.set(id, h + 1);
+    return h + 1;
+  };
+  const inter = [...c.nodes].filter((id) => crafted(id) && (c.crafts.get(id) || 0) > 0).map((id) => {
+    const rec = D.recipe.get(id);
+    const times = c.crafts.get(id);
+    return { key: "m" + id, id, stage: height(id), name: D.meta.get(id).name, icon: D.meta.get(id).icon,
+      job: rec.jobs[0], jobs: rec.jobs, lv: rec.lv, stars: rec.stars, times, made: times * rec.amount };
+  });
+  inter.sort((a, b) => a.stage - b.stage || a.job.localeCompare(b.job, "ja") || a.lv - b.lv || a.id - b.id);
+  const finals = [];
+  for (const it of c.tg.items) {
+    const rec = D.recipe.get(it.id);
+    if (!rec) continue;
+    const times = Math.ceil(it.remain / rec.amount);
+    finals.push({ key: "i" + it.id, id: it.id, name: S.items[it.id]?.name || D.meta.get(it.id)?.name || `#${it.id}`, icon: S.items[it.id]?.icon,
+      jobs: rec.jobs, lv: rec.lv, stars: rec.stars, times, made: times * rec.amount });
+  }
+  for (const s of c.tg.seqs) {
+    const sq = D.seqById.get(s.id);
+    if (!sq) continue;
+    finals.push({ key: "s" + s.id, id: s.id, name: sq.name, icon: sq.icon, workshop: true, times: s.remain,
+      phases: (D.seqDetail.get(s.id)?.parts || []).reduce((n, p) => n + p.phases.length, 0) });
+  }
+  return { inter, finals };
+}
+function renderSteps(c) {
+  const body = $("#stepBody");
+  const { inter, finals } = buildSteps(c);
+  const total = inter.length + finals.length;
+  $("#stepCount").textContent = total ? `全${total}手順` : "";
+  if (!total) { body.innerHTML = `<div class="empty">製作予定を入れると、作る順番がここに表示されます。</div>`; return; }
+  const done = S.stepDone || {};
+  let n = 0, h = "", lastStage = -1;
+  const lvTxt = (x) => `Lv${x.lv}${x.stars ? "★".repeat(x.stars) : ""}`;
+  for (const x of inter) {
+    if (x.stage !== lastStage) { h += `<div class="step-h">第${x.stage}段階${x.stage === 1 ? "（末端素材から作る）" : ""}</div>`; lastStage = x.stage; }
+    n++;
+    h += `<div class="step ${done[x.key] ? "done" : ""}" data-stepkey="${x.key}" title="クリックで完了チェック">
+      <span class="no">${done[x.key] ? "✓" : n}</span><img class="ic sm" loading="lazy" src="${iconUrl(x.icon)}" alt="">
+      <div><div class="nm">${esc(x.name)}</div>
+      <div class="sm">${esc(x.jobs.join("・"))} ${lvTxt(x)} ／ <span class="cnt">${fmt(x.times)}回</span>${x.made !== x.times ? `（${fmt(x.made)}個）` : ""}</div></div></div>`;
+  }
+  if (finals.length) {
+    h += `<div class="step-h">完成品</div>`;
+    for (const x of finals) {
+      n++;
+      const sub = x.workshop
+        ? `FC工房で製作 ／ <span class="cnt">${fmt(x.times)}個</span>${x.phases ? `（各${x.phases}工程）` : ""}`
+        : `${esc(x.jobs.join("・"))} ${lvTxt(x)} ／ <span class="cnt">${fmt(x.times)}回</span>${x.made !== x.times ? `（${fmt(x.made)}個）` : ""}`;
+      h += `<div class="step final ${done[x.key] ? "done" : ""}" data-stepkey="${x.key}" title="クリックで完了チェック">
+        <span class="no">${done[x.key] ? "✓" : n}</span><img class="ic sm" loading="lazy" src="${iconUrl(x.icon)}" alt="">
+        <div><div class="nm">${esc(x.name)}</div><div class="sm">${sub}</div></div></div>`;
+    }
+  }
+  h += `<div class="note">手順をクリックすると完了チェックが付きます（数量は変わりません）。</div>`;
+  body.innerHTML = h;
+}
+function stepsText() {
+  const { inter, finals } = buildSteps(lastCalc || compute());
+  const lines = [];
+  let n = 0;
+  for (const x of inter) lines.push(`${++n}. ${x.name} ×${x.times}回${x.made !== x.times ? `（${x.made}個）` : ""}［${x.jobs.join("・")}］`);
+  for (const x of finals) lines.push(`${++n}. ${x.name} ${x.workshop ? `×${x.times}（FC工房）` : `×${x.times}回［${x.jobs.join("・")}］`}`);
+  return lines.join("\n");
+}
+
 // 所持数の入力時は、カードを作り直さずに数値だけ更新する
 function patchNumbers() {
   const c = compute();
   lastCalc = c;
+  renderSteps(c);
   document.querySelectorAll("[data-need]").forEach((el) => {
     const id = Number(el.dataset.need);
     const n = c.need.get(id) || 0;
@@ -1235,6 +1348,18 @@ function bind() {
     e.preventDefault(); doSearch($("#searchInput").value);
   });
 
+  const stepP = $("#stepPanel");
+  stepP.addEventListener("click", (e) => {
+    const st = e.target.closest("[data-stepkey]");
+    if (st) {
+      const k = st.dataset.stepkey;
+      S.stepDone = S.stepDone || {};
+      if (S.stepDone[k]) delete S.stepDone[k]; else S.stepDone[k] = true;
+      saveState(); renderSteps(lastCalc || compute()); return;
+    }
+    if (e.target.id === "copySteps") { const t = stepsText(); t ? copyText(t) : toast("製作手順はありません"); return; }
+    if (e.target.id === "clearSteps") { S.stepDone = {}; saveState(); renderSteps(lastCalc || compute()); toast("チェックを外しました"); return; }
+  });
   const mat = $("#matPanel");
   mat.addEventListener("input", (e) => {
     const inp = e.target.closest("input[data-own]");
@@ -1265,7 +1390,7 @@ function bind() {
     if (e.target.id === "clearOwned") { if (!armed(e.target, "所持数をリセット")) return; S.owned = {}; saveState(); renderMaterials(); toast("所持数をリセットしました"); return; }
     if (e.target.id === "clearPlan") {
       if (!armed(e.target, "製作予定をクリア")) return;
-      S.targets = {}; saveState(); renderTabs(); renderLeft(); refresh(); toast("製作予定をクリアしました"); return;
+      S.targets = {}; S.stepDone = {}; saveState(); renderTabs(); renderLeft(); refresh(); toast("製作予定をクリアしました"); return;
     }
   });
 }
