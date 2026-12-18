@@ -2,7 +2,7 @@
 
 FF14（ファイナルファンタジーXIV）のFC工房とクラフトに必要な素材を計算し、製作の進み具合と素材の所持数を管理する非公式ツールです。
 
-**公開URL：** https://tiger-whitemoon.github.io/ff14-craft-list/
+**公開URL：** https://ff14-craft.com/craft-list/
 
 ## できること
 
