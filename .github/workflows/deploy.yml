@@ -11,6 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check secrets (names and lengths only)
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+        run: |
+          # 値は表示せず、ワークフローから見えるSecretの「名前」と「文字数」だけを表示する
+          echo "$SECRETS_JSON" | jq -r 'to_entries[] | "  \(.key): \(.value | length)文字"'
+
       - name: Set up SSH
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
