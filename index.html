@@ -156,6 +156,9 @@ details.phases td.n{text-align:right;font-variant-numeric:tabular-nums}
 .b-job{background:#7b4fc9;color:#fff}
 .b-shop{background:var(--accent);color:#fff}
 .b-buy{background:var(--ng);color:#fff}
+.jobsel{font-size:11.5px;border:1px solid #7b4fc9;border-radius:4px;background:var(--panel);color:var(--text);padding:0 2px;height:20px}
+.loc.alt{color:#7b4fc9;grid-column:2/-1}
+@media (prefers-color-scheme: dark){.loc.alt{color:#b99cff}}
 .b-ex{background:#8a5a00;color:#fff;cursor:help}
 .b-gather{background:#2e8b57;color:#fff}
 .b-fish{background:#2f7fc1;color:#fff}
@@ -289,6 +292,7 @@ const defaultState = () => ({
   tab: "sub",
   chips: {},     // tab -> [group]
   stepDone: {},  // 製作手順の完了チェック
+  jobPick: {},   // 中間素材ごとに選んだ製作職
 });
 let S = defaultState();
 function loadState() {
@@ -518,13 +522,23 @@ async function ensureRecipes(ids) {
     for (const id of part) {
       const list = found.get(id);
       if (!list || !list.length) { D.recipe.set(id, null); continue; }
+      // 製作職ごとに1つ（同じ職に複数あればレシピLvが低いもの）。並びはレシピLvの低い順
       list.sort((a, b) => a.lv - b.lv || a.stars - b.stars);
-      const best = Object.assign({}, list[0]);
-      best.jobs = [...new Set(list.map((x) => x.job))];
-      D.recipe.set(id, best);
+      const alts = [];
+      for (const r of list) if (!alts.some((x) => x.job === r.job)) alts.push(r);
+      D.recipe.set(id, { alts, jobs: alts.map((x) => x.job) });
     }
   }));
 }
+// 利用者が選んだ製作職のレシピ（未選択ならレシピLvが最も低いもの）
+function recipeOf(id) {
+  const r = D.recipe.get(id);
+  if (!r) return r;
+  const pick = (S.jobPick || {})[id];
+  const alt = r.alts.find((x) => x.job === pick) || r.alts[0];
+  return Object.assign({}, alt, { jobs: r.jobs, alts: r.alts });
+}
+const crystalsOf = (rec) => rec.ing.filter((g) => g.id >= 2 && g.id <= 19);
 
 /* ---------- NPC販売 ---------- */
 // まとめて検索し、結果が1ページに収まらなかった品だけ1品ずつ確認する
@@ -733,7 +747,7 @@ function rootDemand(tg) {
     for (const [id, q] of Object.entries(det.totals)) add(Number(id), q * s.remain);
   }
   for (const it of tg.items) {
-    const rec = D.recipe.get(it.id);
+    const rec = recipeOf(it.id);
     if (!rec) continue;
     const crafts = Math.ceil(it.remain / rec.amount);
     for (const g of rec.ing) add(g.id, g.q * crafts);
@@ -751,7 +765,7 @@ function collect(roots) {
     if (state.get(id) === 2 || state.get(id) === 1) return;
     state.set(id, 1);
     nodes.add(id);
-    const rec = D.recipe.get(id);
+    const rec = recipeOf(id);
     if (rec && !buy.has(id) && !isCrystal(id) && depth < MAX_DEPTH) for (const g of rec.ing) visit(g.id, depth + 1);
     state.set(id, 2);
     order.push(id);
@@ -770,7 +784,7 @@ function compute() {
   for (const [id, q] of roots) { need.set(id, q); base.set(id, q); }
   const crafts = new Map();
   for (const id of topo) {
-    const rec = D.recipe.get(id);
+    const rec = recipeOf(id);
     const n = need.get(id) || 0;
     const b = base.get(id) || 0;
     if (rec && !buy.has(id) && !isCrystal(id)) {
@@ -809,7 +823,7 @@ async function refresh() {
       frontier.forEach((id) => seen.add(id));
       await ensureRecipes(frontier);
       const next = [];
-      for (const id of frontier) { const r = D.recipe.get(id); if (r) for (const g of r.ing) if (!seen.has(g.id)) next.push(g.id); }
+      for (const id of frontier) { const r = D.recipe.get(id); if (r) for (const a of r.alts) for (const g of a.ing) if (!seen.has(g.id)) next.push(g.id); }
       frontier = [...new Set(next)];
     }
     if (my !== gen) return;
@@ -818,7 +832,7 @@ async function refresh() {
     await ensureMeta(all);
     if (my !== gen) return;
     renderMaterials(); // 先に数量だけ表示
-    const ends = all.filter((id) => !D.recipe.get(id) && !isCrystal(id));
+    const ends = all.filter((id) => !recipeOf(id) && !isCrystal(id));
     await Promise.all([ensureShop(all), ensureExchange(all), ensureGather(ends)]);
     await ensureFish(ends.filter((id) => !D.gather.get(id)));
   } catch (e) {
@@ -927,11 +941,11 @@ function itemRow(id) {
   const key = "i" + id;
   const t = S.targets[key] || {};
   const it = S.items[id] || {};
-  const rec = D.recipe.get(id);
+  const rec = recipeOf(id);
   return `<div class="trow ${remainOf(t) ? "active" : ""}" data-row="${key}">
     <img class="ic" loading="lazy" src="${iconUrl(it.icon)}" alt="">
     <div><div class="nm"><a href="${DB_URL + encodeURIComponent(it.name || "")}" target="_blank" rel="noopener">${esc(it.name)}</a></div>
-      <div class="meta">${rec ? `${esc(rec.jobs.join("・"))} Lv${rec.lv}${"★".repeat(rec.stars)}${rec.amount > 1 ? ` ／ 1回で${rec.amount}個` : ""}` : ""}
+      <div class="meta">${rec ? `${rec.alts.length > 1 ? jobBadge(rec, id) : `${esc(rec.job)} ${lvLabel(rec)}`}${rec.amount > 1 ? ` ／ 1回で${rec.amount}個` : ""}` : ""}
       <button class="iconbtn" data-remove="${id}" title="リストから外す">外す</button></div></div>
     <div class="steps">${stepper(key, "p", "製作予定", t.p)}${stepper(key, "d", "製作済み", t.d)}</div>
   </div>`;
@@ -1013,8 +1027,29 @@ async function doSearch(text) {
 /* ============================================================
  * 描画：素材
  * ============================================================ */
-function jobBadge(rec) {
-  return `<span class="badge b-job">${esc(rec.jobs.join("・"))}</span><span class="badge b-lv">Lv${rec.lv}${rec.stars ? " " + "★".repeat(rec.stars) : ""}</span>`;
+const lvLabel = (r) => `Lv${r.lv}${r.stars ? " " + "★".repeat(r.stars) : ""}`;
+function jobBadge(rec, id) {
+  if (rec.alts.length < 2) return `<span class="badge b-job">${esc(rec.job)}</span><span class="badge b-lv">${lvLabel(rec)}</span>`;
+  return `<select class="jobsel" data-job="${id}" title="製作職を選ぶと、クリスタルと製作手順がその職で計算されます">${rec.alts.map((a) =>
+    `<option value="${esc(a.job)}" ${a.job === rec.job ? "selected" : ""}>${esc(a.job)} ${lvLabel(a)}</option>`).join("")}</select>`;
+}
+// ほかの製作職で作る場合のクリスタル
+function altCrystalNote(id, c) {
+  const rec = recipeOf(id);
+  if (!rec || rec.alts.length < 2) return "";
+  const n = c.need.get(id) || 0;
+  const short = Math.max(0, n - (S.owned[id] || 0));
+  const cur = crystalsOf(rec).map((g) => g.id).sort().join(",");
+  const lines = [];
+  for (const a of rec.alts) {
+    if (a.job === rec.job) continue;
+    const cr = crystalsOf(a);
+    if (cr.map((g) => g.id).sort().join(",") === cur && a.amount === rec.amount && cr.every((g) => crystalsOf(rec).find((x) => x.id === g.id)?.q === g.q)) continue;
+    const times = Math.ceil(short / a.amount);
+    const txt = cr.map((g) => `${esc(D.meta.get(g.id)?.name || "クリスタル")}×${fmt(g.q * times)}`).join("・") || "クリスタル不要";
+    lines.push(`${esc(a.job)}で作る場合：${txt}`);
+  }
+  return lines.length ? `<div class="loc alt" data-alt="${id}">${lines.map((l) => `<div>${l}</div>`).join("")}</div>` : "";
 }
 function shopBadge(id) {
   let h = "";
@@ -1047,7 +1082,7 @@ function shortLine(id, c, isInter) {
   const red = reduced > 0 ? `<span style="color:var(--muted);font-weight:400">（所持中間素材で −${fmt(reduced)}）</span> ` : "";
   if (!short) return `<div class="short ok" data-short="${id}">${red}✓ 足りています</div>`;
   if (isInter && !S.buyOnly.includes(id)) {
-    const rec = D.recipe.get(id);
+    const rec = recipeOf(id);
     const times = c.crafts.get(id) || 0;
     return `<div class="short ng" data-short="${id}">${red}作る ${fmt(times)}回${rec.amount > 1 ? `（${fmt(times * rec.amount)}個）` : ""}</div>`;
   }
@@ -1107,15 +1142,15 @@ function renderMaterials() {
   const inter = [], ends = [];
   for (const id of c.nodes) {
     if (!D.meta.has(id)) continue;
-    if (D.recipe.get(id)) inter.push(id); else ends.push(id);
+    if (recipeOf(id)) inter.push(id); else ends.push(id);
   }
-  inter.sort((a, b) => (D.recipe.get(b).lv - D.recipe.get(a).lv) || (D.recipe.get(b).stars - D.recipe.get(a).stars) || b - a);
+  inter.sort((a, b) => (recipeOf(b).lv - recipeOf(a).lv) || (recipeOf(b).stars - recipeOf(a).stars) || b - a);
 
   // 集計
   let gil = 0, shortKinds = 0, craftTimes = 0;
   for (const id of c.nodes) {
     const s = shortOf(id);
-    const isInter = !!D.recipe.get(id);
+    const isInter = !!recipeOf(id);
     if (isInter && !S.buyOnly.includes(id)) craftTimes += c.crafts.get(id) || 0;
     if (s && (!isInter || S.buyOnly.includes(id))) { shortKinds++; if (D.shop.get(id)) gil += s * (D.meta.get(id)?.price || 0); }
   }
@@ -1126,14 +1161,14 @@ function renderMaterials() {
 
   let h = "";
   const interRows = inter.filter((id) => !onlyShort || shortOf(id)).map((id) => {
-    const rec = D.recipe.get(id);
+    const rec = recipeOf(id);
     const self = !S.buyOnly.includes(id);
     return `<div class="mcard ${shortOf(id) ? "" : "done"}" data-card="${id}">
       <img class="ic" loading="lazy" src="${iconUrl(D.meta.get(id)?.icon)}" alt="">
       <div><div class="nm">${nameLink(id)}</div>
-        <div class="info">${jobBadge(rec)}${shopBadge(id)}${self ? "" : `<span class="badge b-buy">自作しない</span>`}
+        <div class="info">${jobBadge(rec, id)}${shopBadge(id)}${self ? "" : `<span class="badge b-buy">自作しない</span>`}
         <label class="chk" title="オフにすると下位素材を計算せず、購入・入手する扱いにします">自作 <span class="sw"><input type="checkbox" data-self="${id}" ${self ? "checked" : ""}><span></span></span></label></div></div>
-      ${qtyBlock(id, c)}${shortLine(id, c, true)}</div>`;
+      ${qtyBlock(id, c)}${altCrystalNote(id, c)}${shortLine(id, c, true)}</div>`;
   }).join("");
   h += `<div class="ph">中間素材<span class="r">${inter.length}種類</span></div>${interRows || `<div class="empty">${inter.length ? "不足している中間素材はありません" : "中間素材はありません"}</div>`}`;
 
@@ -1170,7 +1205,7 @@ function renderMaterials() {
  * ============================================================ */
 function buildSteps(c) {
   const buy = new Set(S.buyOnly);
-  const crafted = (id) => !!D.recipe.get(id) && !buy.has(id) && !isCrystal(id) && D.meta.has(id);
+  const crafted = (id) => !!recipeOf(id) && !buy.has(id) && !isCrystal(id) && D.meta.has(id);
   // 段階＝その素材を作るまでに必要な製作の深さ（末端素材だけで作れるものが1）
   const memo = new Map();
   const height = (id, seen = new Set()) => {
@@ -1178,25 +1213,25 @@ function buildSteps(c) {
     if (!crafted(id) || seen.has(id)) return 0;
     seen.add(id);
     let h = 0;
-    for (const g of D.recipe.get(id).ing) h = Math.max(h, height(g.id, seen));
+    for (const g of recipeOf(id).ing) h = Math.max(h, height(g.id, seen));
     seen.delete(id);
     memo.set(id, h + 1);
     return h + 1;
   };
   const inter = [...c.nodes].filter((id) => crafted(id) && (c.crafts.get(id) || 0) > 0).map((id) => {
-    const rec = D.recipe.get(id);
+    const rec = recipeOf(id);
     const times = c.crafts.get(id);
     return { key: "m" + id, id, stage: height(id), name: D.meta.get(id).name, icon: D.meta.get(id).icon,
-      job: rec.jobs[0], jobs: rec.jobs, lv: rec.lv, stars: rec.stars, times, made: times * rec.amount };
+      job: rec.job, jobs: [rec.job], lv: rec.lv, stars: rec.stars, times, made: times * rec.amount };
   });
   inter.sort((a, b) => a.stage - b.stage || a.job.localeCompare(b.job, "ja") || a.lv - b.lv || a.id - b.id);
   const finals = [];
   for (const it of c.tg.items) {
-    const rec = D.recipe.get(it.id);
+    const rec = recipeOf(it.id);
     if (!rec) continue;
     const times = Math.ceil(it.remain / rec.amount);
     finals.push({ key: "i" + it.id, id: it.id, name: S.items[it.id]?.name || D.meta.get(it.id)?.name || `#${it.id}`, icon: S.items[it.id]?.icon,
-      jobs: rec.jobs, lv: rec.lv, stars: rec.stars, times, made: times * rec.amount });
+      jobs: [rec.job], lv: rec.lv, stars: rec.stars, times, made: times * rec.amount });
   }
   for (const s of c.tg.seqs) {
     const sq = D.seqById.get(s.id);
@@ -1260,8 +1295,13 @@ function patchNumbers() {
   document.querySelectorAll("[data-short]").forEach((el) => {
     const id = Number(el.dataset.short);
     const tmp = document.createElement("div");
-    tmp.innerHTML = shortLine(id, c, !!D.recipe.get(id));
+    tmp.innerHTML = shortLine(id, c, !!recipeOf(id));
     el.replaceWith(tmp.firstElementChild);
+  });
+  document.querySelectorAll("[data-alt]").forEach((el) => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = altCrystalNote(Number(el.dataset.alt), c);
+    if (tmp.firstElementChild) el.replaceWith(tmp.firstElementChild);
   });
   document.querySelectorAll("[data-card]").forEach((el) => {
     const id = Number(el.dataset.card);
@@ -1276,8 +1316,8 @@ function shortListText() {
   const c = lastCalc || compute();
   const lines = [];
   const shortOf = (id) => Math.max(0, (c.need.get(id) || 0) - (S.owned[id] || 0));
-  const inter = [...c.nodes].filter((id) => D.recipe.get(id) && shortOf(id));
-  const ends = [...c.nodes].filter((id) => !D.recipe.get(id) && shortOf(id));
+  const inter = [...c.nodes].filter((id) => recipeOf(id) && shortOf(id));
+  const ends = [...c.nodes].filter((id) => !recipeOf(id) && shortOf(id));
   const nm = (id) => D.meta.get(id)?.name || `#${id}`;
   if (inter.length) {
     lines.push("【中間素材】");
@@ -1325,6 +1365,14 @@ function armed(btn, label) {
   return false;
 }
 
+function setJob(sel) {
+  S.jobPick = S.jobPick || {};
+  const id = Number(sel.dataset.job);
+  const first = D.recipe.get(id)?.alts[0]?.job;
+  if (sel.value === first) delete S.jobPick[id]; else S.jobPick[id] = sel.value;
+  saveState(); renderMaterials(); renderLeft();
+  toast(`${D.meta.get(id)?.name || S.items[id]?.name || ""}：${sel.value}で計算します`);
+}
 function bind() {
   $("#tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]"); if (!b) return;
@@ -1365,6 +1413,8 @@ function bind() {
     }
   });
   left.addEventListener("change", (e) => {
+    const js = e.target.closest("select[data-job]");
+    if (js) { setJob(js); return; }
     const inp = e.target.closest("input[data-tkey]");
     if (!inp) return;
     setTarget(inp.dataset.tkey, inp.dataset.f, inp.value);
@@ -1410,6 +1460,8 @@ function bind() {
     saveState(); patchNumbers();
   });
   mat.addEventListener("change", (e) => {
+    const js = e.target.closest("select[data-job]");
+    if (js) { setJob(js); return; }
     const sw = e.target.closest("input[data-self]");
     if (sw) {
       const id = Number(sw.dataset.self);
